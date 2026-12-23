@@ -1,0 +1,2 @@
+*.sh text eol=lf
+*.bhash text eol=lf
