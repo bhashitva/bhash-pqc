@@ -7,6 +7,8 @@ Both runs used the same Intel Core i7-7820HQ Linux x86-64 host under WSL2,
 pinned to logical CPU 4. The prior column uses the measurements published
 with [the baseline commit](https://github.com/bhashitva/bhash-pqc/commit/447abf76f7086201566a280a82556f6cb328a72c).
 The cases, batch sizes, and comparison binaries matched across runs.
+See the [paired Bhash comparison](#alternating-builds-across-all-nine-operations)
+for a direct measurement of the change between builds.
 
 ## Full benchmark
 
@@ -80,3 +82,38 @@ The full-run ML-DSA-65 verification median rose from 1.350 ms to 3.100 ms.
 A separate alternating run with the same three verification cases and 80
 operations per batch measured medians of 1.375 → 1.244 ms, 1.625 → 1.400 ms,
 and 1.344 → 1.313 ms. The high full-run median did not recur in that check.
+
+## Alternating builds across all nine operations
+
+Seven of nine Bhash medians increased between the two five-implementation
+runs. Unchanged comparators also showed large timing shifts. OpenSSL's
+SLH-DSA key-generation median, for example, rose from 151.590 ms to 366.775 ms
+with the same executable.
+
+The follow-up alternated the original and optimized Bhash binaries on Linux
+logical CPU 4 using the same 26 public NIST cases. All 280 batches matched
+the expected output. ML-KEM and ML-DSA used six pairs per case with 360
+operations per batch, or 120 for signing. SLH-DSA used four pairs per case
+with five key generations, two signatures, or 120 verifications per batch.
+For each case, the change is the median of the current-to-prior latency
+ratios within each pair. The table takes the median across cases. Positive
+values mean higher latency.
+
+| Parameter set | Operation | Change between full runs | Change with alternating builds |
+| --- | --- | ---: | ---: |
+| ML-KEM-768 | key generation | +22.2% | -0.8% |
+| ML-KEM-768 | encapsulation | +27.3% | -5.1% |
+| ML-KEM-768 | decapsulation | -12.5% | +0.5% |
+| ML-DSA-65 | key generation | +7.1% | -2.0% |
+| ML-DSA-65 | signing | -11.1% | -15.5% |
+| ML-DSA-65 | verification | +129.6% | -0.8% |
+| SLH-DSA-SHA2-128s | key generation | +2.2% | +8.0% |
+| SLH-DSA-SHA2-128s | signing | +22.0% | +3.1% |
+| SLH-DSA-SHA2-128s | verification | +4.2% | -0.4% |
+
+SLH-DSA key generation and signing remained slower in a second paired run
+with six pairs per case and balanced build order. The median wall-clock
+increases were **5.4% for key generation** and **3.8% for signing**. The
+corresponding median increases in process user CPU time were 4.7% and 3.9%.
+Individual cases varied, including one faster case in each operation. The
+cause of the remaining SLH-DSA differences is unresolved.
