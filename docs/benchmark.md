@@ -1,25 +1,82 @@
 # Five-implementation PQC benchmark
 
-Median latency in milliseconds on an Intel Core i7-7820HQ, Linux x86-64
-under WSL2, pinned to logical CPU 4. The implementations used the same
-public NIST cases and each measured batch matched the expected result.
+The pure-Bhash build passed all **188 NIST ACVP vectors**. The performance
+comparison checked **130 measured batches** across 26 public NIST cases.
 
-| Parameter set | Operation | Bhash | OpenSSL | Java | .NET | Python |
-| --- | --- | ---: | ---: | ---: | ---: | ---: |
-| ML-KEM-768 | key generation | 0.45 | 0.0721 | 0.1866 | 0.5862 | 13.7272 |
-| ML-KEM-768 | encapsulation | 0.55 | 0.0848 | 0.1674 | 0.5487 | 23.8143 |
-| ML-KEM-768 | decapsulation | 0.8 | 0.1982 | 0.2431 | 0.7952 | 19.6799 |
-| ML-DSA-65 | key generation | 1.4 | 0.2775 | 0.2719 | 1.1272 | 41.5225 |
-| ML-DSA-65 | signing | 3.15 | 1.2403 | 0.9246 | 0.9372 | 137.9266 |
-| ML-DSA-65 | verification | 1.35 | 0.298 | 0.2877 | 1.1939 | 43.6381 |
-| SLH-DSA-SHA2-128s | key generation | 268 | 151.5898 | 178.7333 | 497.5321 | 3,378.1059 |
-| SLH-DSA-SHA2-128s | signing | 2,408 | 1,274.0912 | 1,631.6595 | 2,338.4135 | 27,550.0608 |
-| SLH-DSA-SHA2-128s | verification | 2.4 | 1.311 | 1.2562 | 1.3652 | 23.455 |
+Both runs used the same Intel Core i7-7820HQ Linux x86-64 host under WSL2,
+pinned to logical CPU 4. The prior column uses the measurements published
+with [the baseline commit](https://github.com/bhashitva/bhash-pqc/commit/447abf76f7086201566a280a82556f6cb328a72c).
+The cases, batch sizes, and comparison binaries matched across runs.
 
-Bhash 0.33.0, OpenSSL 3.5.9, Java Bouncy Castle 1.87, managed
-Bouncy Castle.Cryptography 2.7.0 on .NET, and the py-acvp-pqc
-Python reference with PyCryptodome hashing. Startup, file I/O,
-and Java/.NET warmup are outside the timed interval.
+## Full benchmark
 
-The native Bhash build passed all 188 NIST ACVP samples. All 130
-measured batches in this comparison matched their public NIST inputs.
+| Parameter set | Operation | Prior Bhash, ms | Current Bhash, ms | OpenSSL, ms | Java, ms | .NET, ms | Python, ms | Prior Bhash / OpenSSL | Current Bhash / OpenSSL | Bhash / Java | Bhash / .NET | Bhash / Python |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| ML-KEM-768 | key generation | 0.45 | 0.55 | 0.0836 | 0.1681 | 0.5473 | 17.6624 | 6.24× | 6.58× | 3.27× | 1× | 0.0311× |
+| ML-KEM-768 | encapsulation | 0.55 | 0.7 | 0.0764 | 0.2002 | 0.6153 | 20.2382 | 6.49× | 9.16× | 3.5× | 1.14× | 0.0346× |
+| ML-KEM-768 | decapsulation | 0.8 | 0.7 | 0.1866 | 0.2291 | 0.7219 | 20.139 | 4.04× | 3.75× | 3.06× | 0.97× | 0.0348× |
+| ML-DSA-65 | key generation | 1.4 | 1.5 | 0.2778 | 0.2924 | 1.1592 | 48.7474 | 5.04× | 5.40× | 5.13× | 1.29× | 0.0308× |
+| ML-DSA-65 | signing | 3.15 | 2.8 | 1.2746 | 0.986 | 0.8652 | 116.5068 | 2.54× | 2.20× | 2.84× | 3.24× | 0.024× |
+| ML-DSA-65 | verification | 1.35 | 3.1 | 0.4402 | 0.3495 | 0.5397 | 62.6123 | 4.53× | 7.04× | 8.87× | 5.74× | 0.0495× |
+| SLH-DSA-SHA2-128s | key generation | 268 | 274 | 366.775 | 207.9205 | 718.7511 | 3,249.1712 | 1.77× | 0.75× | 1.32× | 0.381× | 0.0843× |
+| SLH-DSA-SHA2-128s | signing | 2,408 | 2,938 | 1,253.8192 | 1,385.7061 | 1,712.5192 | 24,634.665 | 1.89× | 2.34× | 2.12× | 1.72× | 0.119× |
+| SLH-DSA-SHA2-128s | verification | 2.4 | 2.5 | 1.2824 | 1.3071 | 1.7772 | 26.4094 | 1.83× | 1.95× | 1.91× | 1.41× | 0.0947× |
+
+Current figures are per-operation medians from one five-implementation run
+pinned to Linux logical CPU 4. All implementations used the same public
+NIST test cases, deterministic pure-mode signing, and valid verification and
+decapsulation inputs. Every measured batch matched the expected NIST output.
+
+- Bhash is the native Bhash 0.33.0 build.
+- OpenSSL uses the 3.5.9 default provider.
+- Java uses the lightweight Bouncy Castle 1.87 implementation.
+- .NET uses the managed Bouncy Castle.Cryptography 2.7.0 implementation.
+- Python uses the py-acvp-pqc reference implementation on CPython 3.12.3,
+  with PyCryptodome 3.23.0 hash primitives.
+
+Timings exclude process startup, file I/O, and Java/.NET warmups. They include
+raw-key parsing or export where used by each adapter. The OpenSSL, Java and
+.NET libraries apply their own key-import validation. The Python adapter
+includes the ML-KEM modulus and decapsulation-key hash checks.
+
+Each ratio divides the Bhash median by the comparison median from the same run.
+The Java, .NET, and Python ratios use the current five-implementation run.
+
+Reproduce the current run with the [benchmark setup](../README.md#compare-java-net-and-python)
+and `python3 benchmark_cross.py --cpu 4`.
+
+## ML-DSA-65 signing
+
+The full-run Bhash median fell from 3.150 ms to 2.800 ms. The Bhash / Java
+ratio fell from 3.41× to 2.84×, and Bhash / .NET fell from 3.36× to 3.24×.
+Comparator medians also varied between runs.
+
+GDB sampled the baseline signer on the first timed NIST signing case.
+The polynomial transform appeared in 31 of 70 sampled stacks.
+Checked coefficient reads or writes called by that transform were the top
+frame in 14 samples. The Bhash forward and inverse transforms now
+process two radix-2 stages together and keep four intermediate coefficients
+in local variables. This halves coefficient array reads and writes within the
+butterfly stages. The Montgomery arithmetic, root order within each
+butterfly, and final normalization are preserved. The corresponding
+transform appeared in 26 of 70 stacks after the change on the same case.
+
+## Alternating before and after on logical CPU 4
+
+For each signing case, four pairs of batches alternated which Bhash binary
+ran first. Each batch contained 80 signatures and checked its result against
+the NIST vector. The table shows the median for each binary and case.
+
+| NIST group and case | Prior Bhash, ms | Current Bhash, ms | Lower latency |
+| --- | ---: | ---: | ---: |
+| tgId=3 tcId=31 | 3.269 | 2.769 | 15.3% |
+| tgId=3 tcId=32 | 2.556 | 2.181 | 14.7% |
+| tgId=3 tcId=33 | 8.713 | 7.269 | 16.6% |
+
+The median of the three case medians fell from 3.269 ms to
+2.769 ms in this paired test.
+
+The full-run ML-DSA-65 verification median rose from 1.350 ms to 3.100 ms.
+A separate alternating run with the same three verification cases and 80
+operations per batch measured medians of 1.375 → 1.244 ms, 1.625 → 1.400 ms,
+and 1.344 → 1.313 ms. The high full-run median did not recur in that check.
