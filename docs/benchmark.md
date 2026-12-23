@@ -10,6 +10,9 @@ The cases, batch sizes, and comparison binaries matched across runs.
 See the [paired Bhash comparison](#alternating-builds-across-all-nine-operations)
 for a direct measurement of the change between builds.
 
+See the [latest paired Bhash results](#slh-dsa-sha-256-follow-up)
+for the subsequent SHA-256 change.
+
 ## Full benchmark
 
 | Parameter set | Operation | Prior Bhash, ms | Current Bhash, ms | OpenSSL, ms | Java, ms | .NET, ms | Python, ms | Prior Bhash / OpenSSL | Current Bhash / OpenSSL | Bhash / Java | Bhash / .NET | Bhash / Python |
@@ -117,3 +120,47 @@ increases were **5.4% for key generation** and **3.8% for signing**. The
 corresponding median increases in process user CPU time were 4.7% and 3.9%.
 Individual cases varied, including one faster case in each operation. The
 cause of the remaining SLH-DSA differences is unresolved.
+
+## SLH-DSA SHA-256 follow-up
+
+This build passed all 188 NIST ACVP cases. The paired rerun used the same
+Linux x86-64 host, logical CPU 4, and 26 public benchmark cases. All 358
+measured batches matched their expected output. This section compares
+Bhash builds. The five-implementation table above records the earlier run.
+
+In the build immediately before this change, SHA-256 compression appeared
+in 58 of 64 sampled key-generation stacks and 60 of 64 signing stacks.
+Checked array reads inside compression were the top frame in 15 and 12 of
+those samples, respectively. Comparing the older compression routines showed
+the same emitted instructions after accounting for relocation. The function's
+address moved, and the original slowdown's cause remains unresolved.
+
+The new pure-Bhash compressor packs two public SHA-256 round constants per
+integer. It loads each pair once and extracts its upper and lower 32-bit
+words for successive rounds. This cuts checked accesses to the round
+constants from 64 to 32 per compressed block.
+
+The comparison uses the preceding benchmark's batch sizes. For ML-DSA
+signing and SLH-DSA key generation and signing, each case ran all six orders
+of the three binaries. The other operations alternated the prior and current
+builds. Within each case, the median latency ratio is calculated across
+matched rounds. The table reports the median of those ratios across cases,
+alongside the current build's median per-operation latency. Positive values mean
+higher latency. The prior build is `6868e80`, and `447abf7` is the build
+before the ML-DSA transform optimization.
+
+| Parameter set | Operation | Current Bhash, ms | Change vs. prior build | Change vs. pre-ML-DSA optimization |
+| --- | --- | ---: | ---: | ---: |
+| ML-KEM-768 | key generation | 0.606 | +3.2% | — |
+| ML-KEM-768 | encapsulation | 0.647 | +4.6% | — |
+| ML-KEM-768 | decapsulation | 0.851 | +1.0% | — |
+| ML-DSA-65 | key generation | 1.660 | +10.1% | — |
+| ML-DSA-65 | signing | 3.083 | -0.5% | -13.3% |
+| ML-DSA-65 | verification | 1.860 | +3.2% | — |
+| SLH-DSA-SHA2-128s | key generation | 236.000 | -11.8% | -7.6% |
+| SLH-DSA-SHA2-128s | signing | 1,828.500 | -9.7% | -4.7% |
+| SLH-DSA-SHA2-128s | verification | 2.383 | +2.6% | — |
+
+ML-DSA key generation measured 10.1% slower in the full paired rerun and
+2.8% slower in a separate alternating check across the same three cases.
+The signing gain held against the build before the ML-DSA optimization.
